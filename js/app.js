@@ -13,6 +13,7 @@
   const app = {
     pageMode: PAGE_MODE,
     role: "landing", // landing | host | student
+    sessionId: "sess-" + Date.now(),
     roomCode: "",
     teams: [],
     usedTiles: [],
@@ -37,6 +38,7 @@
     responsesVisibleOnProjector: false,
 
     // Student side answer state
+    studentSessionId: null,
     studentSubmittedByQuestion: {}, // questionId -> { answer, submittedAt }
     lastStudentQuestionId: null,
 
@@ -177,6 +179,7 @@
     if (app.role !== "host" || !app.roomCode) return;
     try {
       localStorage.setItem(HOST_SAVE_KEY, JSON.stringify({
+        sessionId: app.sessionId,
         roomCode: app.roomCode,
         teams: app.teams,
         usedTiles: app.usedTiles,
@@ -200,6 +203,7 @@
 
   function buildPublicState() {
     return {
+      sessionId: app.sessionId,
       roomCode: app.roomCode,
       view: app.activePhase,
       teams: app.teams,
@@ -282,12 +286,16 @@
     const container = $("team-editor-list");
     const palette = window.REINDEER_CONFIG.teamPalette;
     const emojis = ["🦌", "🎄", "⭐", "❄️", "🎁", "⛄", "🔔", "🍪", "🧣", "🛷"];
+    const isNewMode = app.teamModalMode === "new";
 
     container.innerHTML = draftTeams.map((team, idx) => `
-      <div class="team-editor-row" data-idx="${idx}">
+      <div class="team-editor-row ${isNewMode ? "is-new-mode" : ""}" data-idx="${idx}">
         <button type="button" class="team-emoji-btn" data-action="cycle-emoji" data-idx="${idx}" title="Click to change icon">${escapeHtml(team.emoji || "🦌")}</button>
         <input type="text" class="team-name-input" data-field="name" data-idx="${idx}" value="${escapeHtml(team.name)}" maxlength="24" placeholder="Team Name" />
-        <input type="number" class="team-score-input" data-field="score" data-idx="${idx}" value="${Number(team.score) || 0}" step="50" title="Team score" />
+        ${isNewMode
+          ? `<span class="team-score-reset-pill" title="Starts at 0 points">0 pts</span>`
+          : `<input type="number" class="team-score-input" data-field="score" data-idx="${idx}" value="${Number(team.score) || 0}" step="50" title="Team score" />`
+        }
         <button type="button" class="team-remove-btn" data-action="remove-team" data-idx="${idx}" ${draftTeams.length <= 2 ? "disabled" : ""} title="Remove team">&times;</button>
       </div>
     `).join("");
@@ -356,13 +364,31 @@
       if (code.length < 4) {
         code = pickFestiveCode(app.roomCode);
       }
-      // Close any open question/challenge modals
+      // Close any open modals
       $("modal-question").classList.add("hidden");
       $("modal-challenge").classList.add("hidden");
       $("modal-teams").classList.add("hidden");
+      if ($("modal-sheets")) $("modal-sheets").classList.add("hidden");
+      if ($("modal-sync")) $("modal-sync").classList.add("hidden");
 
+      // Clear any previous saved game snapshot in localStorage
+      try {
+        localStorage.removeItem(HOST_SAVE_KEY);
+        localStorage.removeItem("reindeer_games_host_saved_v1");
+        if (app.roomCode) {
+          localStorage.removeItem("reindeer_games_room_" + app.roomCode);
+          localStorage.removeItem("reindeer_games_answers_" + app.roomCode);
+        }
+        localStorage.removeItem("reindeer_games_room_" + code);
+        localStorage.removeItem("reindeer_games_answers_" + code);
+      } catch (_) {}
+
+      // Force every team's score to 0 and reset all 25 questions
+      const freshTeams = sanitized.map((t) => Object.assign({}, t, { score: 0 }));
+
+      app.sessionId = "sess-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
       app.roomCode = code;
-      app.teams = sanitized;
+      app.teams = freshTeams;
       app.usedTiles = [];
       app.responsesByQuestion = {};
       app.activeQuestionId = null;
@@ -370,6 +396,14 @@
       app.answerRevealed = false;
       app.solutionRevealed = false;
       app.deferredChallenge = false;
+      app.challengeCompletedForTile = false;
+      app.challengeAttempts = [];
+      app.challengeLastResult = null;
+      app.responsesVisibleOnProjector = false;
+      if (app.stopwatch) app.stopwatch.reset(true);
+
+      // Force fresh DOM rebuild of board
+      if ($("jeopardy-board")) $("jeopardy-board").innerHTML = "";
 
       startHostSession(true);
     } else {
@@ -1101,6 +1135,15 @@
   }
 
   function renderStudentState(state) {
+    // If teacher started a brand-new game or reset the board, clear student's old submitted answers
+    if (state.sessionId && app.studentSessionId && state.sessionId !== app.studentSessionId) {
+      app.studentSubmittedByQuestion = {};
+      app.lastStudentQuestionId = null;
+    }
+    if (state.sessionId) {
+      app.studentSessionId = state.sessionId;
+    }
+
     app.studentLastState = state;
     const teams = Array.isArray(state.teams) ? state.teams : [];
 
@@ -1375,6 +1418,7 @@
     $("btn-resume-host").addEventListener("click", () => {
       const saved = loadHostSnapshot();
       if (!saved) return;
+      app.sessionId = saved.sessionId || ("sess-" + Date.now());
       app.roomCode = saved.roomCode;
       app.teams = saved.teams;
       app.usedTiles = saved.usedTiles || [];
@@ -1409,13 +1453,17 @@
     });
 
     $("btn-reset-game").addEventListener("click", () => {
-      if (!confirm("Reset all used tiles and scores back to 0 (keeping Room " + app.roomCode + ")?")) return;
+      if (!confirm("Reset all 25 questions, team scores (to 0), and student responses (keeping Room " + app.roomCode + ")?")) return;
+      app.sessionId = "sess-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
       app.usedTiles = [];
+      app.responsesByQuestion = {};
       app.teams.forEach((t) => { t.score = 0; });
+      if (app.hostSession) app.hostSession.clearRoomAnswers();
+      if ($("jeopardy-board")) $("jeopardy-board").innerHTML = "";
       renderJeopardyBoard();
       renderHostScoreboard();
       publishHostState();
-      showToast("🔄 Tiles and scores reset!");
+      showToast("🔄 All 25 questions and scores reset to 0!");
     });
 
     // Sync Settings Modal
