@@ -2194,3 +2194,13 @@ body:not(.snow-enabled) .snow-layer {
     grid-column: 1 / -1;
   }
 }
+
+.team-score-reset-pill {
+  text-align: center;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
