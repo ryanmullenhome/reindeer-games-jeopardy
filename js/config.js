@@ -22,7 +22,7 @@ window.REINDEER_CONFIG = {
   },
 
   // Optional Google Apps Script Web App URL (e.g., "https://script.google.com/macros/s/.../exec")
-  googleSheetsWebhookUrl: "",
+  googleSheetsWebhookUrl: "https://script.google.com/macros/s/AKfycbx7z3WpeN2niKAjNBbu3PbjTkyUWjJPVglP8NrdobXftxxi_HTg7pXGTN8ScW1-jFl0UA/exec",
 
   // Default festive room code pool (4 characters)
   festiveCodes: [
