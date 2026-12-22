@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reindeer Games: Christmas Geometry Jeopardy</title>
+  <meta name="description" content="Join your classroom's live Christmas Geometry Jeopardy game with a 4-character Room Code." />
+
+  <!-- Google Fonts (graceful system fallbacks when offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX for crisp math rendering (built-in HTML fallback in js/math.js if offline) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+
+  <!-- PeerJS for zero-config online multiplayer on GitHub Pages -->
+  <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="snow-enabled" data-page="student">
+  <!-- Subtle Falling Snow Layer -->
+  <div id="snow-layer" class="snow-layer" aria-hidden="true"></div>
+
+  <!-- Top Navigation Bar (Student Portal Only — No Teacher Controls) -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-home-logo" class="brand-btn" title="Reindeer Games">
+        <span class="brand-icon" aria-hidden="true">🦌</span>
+        <span class="brand-text">
+          <span class="brand-title">Reindeer Games</span>
+          <span class="brand-subtitle">Christmas Geometry Jeopardy</span>
+        </span>
+      </button>
+    </div>
+
+    <div id="topbar-center" class="topbar-center hidden">
+      <div id="btn-room-pill" class="room-pill" title="Connected Room Code">
+        <span class="room-pill-label">ROOM</span>
+        <span id="topbar-room-code" class="room-pill-code">SNOW</span>
+      </div>
+      <div id="sync-status-pill" class="sync-pill status-connecting">
+        <span class="sync-dot"></span>
+        <span id="sync-status-text">Connecting...</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btn-toggle-snow" class="icon-btn active" title="Toggle falling snow">
+        <span>❄️</span><span class="hide-md"> Snow</span>
+      </button>
+      <button id="btn-toggle-sound" class="icon-btn active" title="Toggle festive sound effects">
+        <span>🔊</span><span class="hide-md"> Sound</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="app-main" class="app-main">
+
+    <!-- ==================== STUDENT JOIN SCREEN ==================== -->
+    <section id="view-landing" class="view view-landing">
+      <div class="landing-hero">
+        <div class="festive-ribbon">✨ North Pole Classroom Edition ✨</div>
+        <h1 class="hero-title">Reindeer Games</h1>
+        <p class="hero-subtitle">Christmas Geometry Jeopardy &bull; Enter Your Room Code</p>
+      </div>
+
+      <div class="student-only-join-wrap">
+        <div class="role-card student-card">
+          <div class="role-badge">🎓 Student Join</div>
+          <h2>Join Classroom Game</h2>
+          <p class="role-desc">Type the 4-character Room Code from your teacher's screen and your name to play along and submit answers.</p>
+          <form id="form-student-join" class="join-form" autocomplete="off">
+            <label class="field-label" for="input-join-code">Room Code</label>
+            <input
+              id="input-join-code"
+              class="code-input"
+              type="text"
+              maxlength="4"
+              placeholder="SNOW"
+              required
+              autocapitalize="characters"
+            />
+            <label class="field-label" for="input-student-name">Your Name</label>
+            <input
+              id="input-student-name"
+              class="text-input"
+              type="text"
+              maxlength="28"
+              placeholder="e.g., Alex M."
+              required
+            />
+            <button type="submit" class="btn btn-gold btn-lg btn-block">
+              🎄 Join Live Room
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STUDENT LIVE GAME SCREEN ==================== -->
+    <section id="view-student" class="view view-student hidden">
+      <!-- Student Info & Team Bar -->
+      <div class="student-header-bar">
+        <div class="student-identity">
+          <span class="student-greeting" id="student-greeting">Welcome, Student!</span>
+          <div class="student-team-select-wrap">
+            <label for="select-student-team">My Team:</label>
+            <select id="select-student-team" class="team-select">
+              <option value="">Choose team...</option>
+            </select>
+          </div>
+        </div>
+        <button id="btn-student-leave" class="btn btn-sm btn-ghost-light">Leave Room</button>
+      </div>
+
+      <!-- Student Dynamic Stage -->
+      <div id="student-stage" class="student-stage">
+        <!-- Lobby / Waiting Screen -->
+        <div id="student-lobby-panel" class="student-panel">
+          <div class="waiting-card">
+            <div class="waiting-spinner" aria-hidden="true">🎄</div>
+            <h2 id="student-waiting-title">Waiting for Teacher...</h2>
+            <p id="student-waiting-sub">Stay tuned! As soon as your teacher selects a tile, the question will appear right here.</p>
+          </div>
+
+          <div class="student-scoreboard-section">
+            <h3 class="section-heading">🏆 Live Team Scoreboard</h3>
+            <div id="student-scoreboard" class="student-scoreboard"></div>
+          </div>
+
+          <div id="student-mini-board-wrap" class="student-mini-board-wrap hidden">
+            <h3 class="section-heading">📋 Board Progress <span class="muted">(Teacher controls selection)</span></h3>
+            <div id="student-mini-board" class="student-mini-board"></div>
+          </div>
+        </div>
+
+        <!-- Student Challenge Screen -->
+        <div id="student-challenge-panel" class="student-panel hidden">
+          <div class="challenge-card student-challenge-card">
+            <div class="challenge-sparkle">🦌 REINDEER GAMES CHALLENGE! 🦌</div>
+            <div id="stu-challenge-icon" class="challenge-big-icon">⏱️</div>
+            <h2 id="stu-challenge-name" class="challenge-title">Five Second Challenge</h2>
+            <div id="stu-challenge-mode-badge" class="challenge-mode-badge">⭐ Bonus Points Challenge</div>
+            <p id="stu-challenge-rule" class="challenge-rule-box"></p>
+
+            <!-- Live Five Second Challenge status for students -->
+            <div id="stu-stopwatch-box" class="stu-stopwatch-box hidden">
+              <div id="stu-stopwatch-status" class="stu-stopwatch-status">Get ready to stop at 5.00s!</div>
+              <div id="stu-stopwatch-leaderboard" class="stopwatch-leaderboard"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Active Question Screen -->
+        <div id="student-question-panel" class="student-panel hidden">
+          <div class="question-paper student-question-paper">
+            <div class="question-meta">
+              <span id="stu-q-category" class="q-cat-pill">Geometry Basics</span>
+              <span id="stu-q-points" class="q-pts-pill">100 pts</span>
+            </div>
+            <div id="stu-q-text" class="q-text"></div>
+            <div id="stu-q-diagram" class="q-diagram hidden"></div>
+
+            <!-- Student Answer Submission Box -->
+            <form id="form-student-answer" class="student-answer-box" autocomplete="off">
+              <div class="student-answer-header">
+                <label class="answer-input-label" for="input-student-answer">✏️ Your Answer</label>
+                <div class="math-symbol-bar" aria-label="Insert math symbols">
+                  <button type="button" class="sym-btn" data-sym="°" title="Insert degree symbol">°</button>
+                  <button type="button" class="sym-btn" data-sym="√" title="Insert square root">√</button>
+                  <button type="button" class="sym-btn" data-sym="=" title="Insert equals">=</button>
+                  <button type="button" class="sym-btn" data-sym="<" title="Insert less than">&lt;</button>
+                  <button type="button" class="sym-btn" data-sym="/" title="Insert fraction slash">/</button>
+                  <button type="button" class="sym-btn" data-sym="-" title="Insert minus">&minus;</button>
+                </div>
+              </div>
+              <div class="student-answer-row">
+                <input
+                  id="input-student-answer"
+                  class="text-input text-input-dark student-answer-input"
+                  type="text"
+                  maxlength="80"
+                  placeholder="Type your answer here (e.g., x = 20 or 4√3)..."
+                />
+                <button type="submit" id="btn-submit-answer" class="btn btn-crimson">
+                  📤 Submit
+                </button>
+              </div>
+              <div id="student-answer-status" class="student-answer-status hidden"></div>
+            </form>
+
+            <div id="stu-q-answer-box" class="q-answer-box hidden">
+              <div class="answer-label">✅ Official Answer</div>
+              <div id="stu-q-answer" class="answer-value"></div>
+              <div id="stu-q-solution-wrap" class="solution-wrap hidden">
+                <div class="solution-label">Step-by-Step Solution</div>
+                <div id="stu-q-solution" class="solution-value"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/math.js"></script>
+  <script src="js/diagrams.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
