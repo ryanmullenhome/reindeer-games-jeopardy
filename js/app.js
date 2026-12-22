@@ -419,8 +419,8 @@
     if (app.hostSession) app.hostSession.destroy();
 
     setView("host");
-    $("footer-room-code").textContent = app.roomCode;
-    $("roster-room-code").textContent = app.roomCode;
+    if ($("footer-room-code")) $("footer-room-code").textContent = app.roomCode;
+    if ($("roster-room-code")) $("roster-room-code").textContent = app.roomCode;
     app.connectedStudents = [];
     renderConnectedRoster();
     renderHostScoreboard();
